@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # allow this workflow to delete its own temporary APK artifacts after publishing
 
 env:
   # Pin the binary core explicitly so the APK uses a reviewed,
@@ -115,30 +116,35 @@ jobs:
     
     - name: Upload arm64-v8a APK
       uses: actions/upload-artifact@v7
-      if: ${{  success() }}
+      # Only upload when the release job will actually consume them.
+      if: ${{ success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
       with:
         name: arm64-v8a
+        retention-days: 1
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/*/release/*arm64-v8a*.apk
 
     - name: Upload armeabi-v7a APK
       uses: actions/upload-artifact@v7
-      if: ${{  success() }}
+      if: ${{ success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
       with:
         name: armeabi-v7a
+        retention-days: 1
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/*/release/*armeabi-v7a*.apk
 
     - name: Upload x86 APK
       uses: actions/upload-artifact@v7
-      if: ${{  success() }}
+      if: ${{ success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
       with:
         name: x86-apk
+        retention-days: 1
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/*/release/*x86*.apk
 
     - name: Upload universal APK
       uses: actions/upload-artifact@v7
-      if: ${{ success() }}
+      if: ${{ success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
       with:
         name: universal-apk
+        retention-days: 1
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/*/release/*universal*.apk
 
   release:
@@ -202,3 +208,17 @@ jobs:
 
             Установка: скачайте APK, откройте его и разрешите установку
             из неизвестных источников, если Android попросит.
+
+      # APK уже опубликован в релизе; временные артефакты больше не нужны.
+      # Удаляем их сразу, чтобы не расходовать квоту хранилища Actions.
+      - name: Delete temporary APK artifacts
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null
+          done
+          echo "Temporary artifacts removed"
