@@ -487,6 +487,7 @@ object MmkvManager {
         }
         val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
         aff.testDelayMillis = testResult
+        aff.testDelayTimeMillis = System.currentTimeMillis()
         serverAffStorage.encode(guid, JsonUtil.toJson(aff))
     }
 

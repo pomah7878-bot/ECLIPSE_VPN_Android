@@ -94,7 +94,7 @@ jobs:
       run: |
         cd ${{ github.workspace }}/V2rayNG
         chmod 755 gradlew
-        ./gradlew testPlaystoreDebugUnitTest --tests "com.v2ray.ang.fmt.VlessFmtTest"
+        ./gradlew testPlaystoreDebugUnitTest
 
     - name: Decode Keystore
       uses: timheuer/base64-to-file@v2.0.0
@@ -113,7 +113,27 @@ jobs:
         chmod 755 gradlew
         ./gradlew licenseFdroidReleaseReport
         ./gradlew assemblePlaystoreRelease -Pandroid.injected.signing.store.file=${{ steps.android_keystore.outputs.filePath }} -Pandroid.injected.signing.store.password=${{ secrets.APP_KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=${{ secrets.APP_KEYSTORE_ALIAS }} -Pandroid.injected.signing.key.password=${{ secrets.APP_KEY_PASSWORD }}
-    
+
+    - name: Verify APK package and version
+      run: |
+        set -euo pipefail
+        EXPECTED_PACKAGE="com.eclipse.unlimited"
+        EXPECTED_VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' V2rayNG/app/build.gradle.kts)
+        AAPT2="${ANDROID_HOME}/build-tools/37.0.0/aapt2"
+        test -x "$AAPT2"
+        mapfile -t APKS < <(find V2rayNG/app/build/outputs/apk/playstore/release -type f -name '*.apk' | sort)
+        test "${#APKS[@]}" -gt 0
+        for apk in "${APKS[@]}"; do
+          badging=$("$AAPT2" dump badging "$apk")
+          package=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='([^']+)'.*/\1/p" | head -n1)
+          version=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='[^']+' versionCode='[^']+' versionName='([^']+)'.*/\1/p" | head -n1)
+          echo "$apk -> $package $version"
+          if [ "$package" != "$EXPECTED_PACKAGE" ] || [ "$version" != "$EXPECTED_VERSION" ]; then
+            echo "::error::Refusing to release $apk: expected $EXPECTED_PACKAGE $EXPECTED_VERSION, got $package $version"
+            exit 1
+          fi
+        done
+
     - name: Upload arm64-v8a APK
       uses: actions/upload-artifact@v7
       # Only upload when the release job will actually consume them.
@@ -150,10 +170,9 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
-    # Публикуем автоматически на каждый push в master (чтобы сайт скачивания
-    # eclipse.unlimited.bot.nu/app всегда отдавал актуальную сборку через
-    # /releases/latest), а также по-прежнему поддерживаем ручной запуск с
-    # конкретным тегом через workflow_dispatch.
+    # Публикуем автоматически на каждый push в master. Это релизы legacy-ветки
+    # com.eclipse.unlimited; официальный сайт нативного приложения
+    # com.eclipseunlimited.app они не обслуживают.
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
 
     steps:
@@ -176,6 +195,15 @@ jobs:
             echo "tag=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Verify release tag matches versionName
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' V2rayNG/app/build.gradle.kts)
+          if [ "${{ steps.tag.outputs.tag }}" != "$VERSION_NAME" ]; then
+            echo "::error::Refusing to release: tag '${{ steps.tag.outputs.tag }}' does not match versionName '$VERSION_NAME'"
+            exit 1
+          fi
+
       - name: Download APK artifacts
         uses: actions/download-artifact@v8
         with:
@@ -191,23 +219,44 @@ jobs:
           find release -type f -name '*.apk' ! -name '*fdroid*' -exec cp {} release-files/ \;
           ls -la release-files/
 
+      - name: Generate SHA-256 checksums
+        run: |
+          set -euo pipefail
+          (
+            cd release-files
+            sha256sum *.apk > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Generate release notes
+        run: |
+          set -euo pipefail
+          {
+            echo "ECLIPSE VPN для Android (legacy, пакет com.eclipse.unlimited)"
+            echo
+            echo "> Это предыдущий клиент на базе v2rayNG. Актуальное приложение — [ECLIPSE_Unlimited_App](https://github.com/pomah7878-bot/ECLIPSE_Unlimited_App) с пакетом com.eclipseunlimited.app. APK ниже нельзя устанавливать поверх него."
+            echo
+            echo "Скачайте файл под ваше устройство:"
+            echo "- **arm64-v8a** — большинство современных телефонов (рекомендуется)"
+            echo "- **armeabi-v7a** — старые 32-битные устройства"
+            echo "- **universal** — универсальный, если не уверены (больше размер)"
+            echo
+            echo "Перед установкой убедитесь, что пакет — com.eclipse.unlimited."
+            echo
+            echo "**SHA-256:**"
+            echo '```'
+            cat release-files/SHA256SUMS.txt
+            echo '```'
+          } > release-body.md
+
       - name: Upload APKs to release
         uses: svenstaro/upload-release-action@v2
         with:
-          file: release-files/*.apk
+          file: release-files/*
           tag: ${{ steps.tag.outputs.tag }}
           file_glob: true
           overwrite: true
-          body: |
-            ECLIPSE Unlimited VPN для Android
-
-            Скачайте файл под ваше устройство:
-            - **arm64-v8a** — большинство современных телефонов (рекомендуется)
-            - **armeabi-v7a** — старые 32-битные устройства
-            - **universal** — универсальный, если не уверены (больше размер)
-
-            Установка: скачайте APK, откройте его и разрешите установку
-            из неизвестных источников, если Android попросит.
+          body_path: release-body.md
 
       # APK уже опубликован в релизе; временные артефакты больше не нужны.
       # Удаляем их сразу, чтобы не расходовать квоту хранилища Actions.

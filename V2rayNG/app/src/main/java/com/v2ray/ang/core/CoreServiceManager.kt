@@ -37,14 +37,22 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 object CoreServiceManager {
 
@@ -56,19 +64,31 @@ object CoreServiceManager {
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // ECLIPSE: авто-переподключение на альтернативный сервер при "тихом"
-    // сбое — туннель формально работает (сервис не падает), но реальный
-    // трафик не проходит (например, Reality-рукопожатие молча отклонено
-    // конкретной сетью). Периодическая проверка через тот же механизм,
-    // что и настоящий тест пинга (measureOutboundDelay через движок), а
-    // не поддельный обычный HTTP-запрос, который мог бы не пойти через
-    // сам туннель.
+    // ECLIPSE: health-monitor проверяет именно активное ядро (coreController.measureDelay).
+    // Кандидаты на переключение дополнительно проверяются отдельным real-ping.
     private var healthCheckJob: Job? = null
     private var healthCheckConsecutiveFailures = 0
     private var lastServerSwitchAtMs = 0L
     private const val HEALTH_CHECK_INTERVAL_MS = 45_000L
+    private const val HEALTH_CHECK_MAX_INTERVAL_MS = 15 * 60_000L
     private const val HEALTH_CHECK_FAILURE_THRESHOLD = 2
     private const val HEALTH_CHECK_MIN_SWITCH_INTERVAL_MS = 120_000L
+    private const val LIVE_CHECK_TIMEOUT_MS = 8_000L
+    private const val CANDIDATE_PROBE_TIMEOUT_MS = 12_000L
+    private const val HEALTH_CHECK_ENABLED_KEY = "eclipse_auto_reconnect_enabled"
+    private const val AUTO_SELECT_ENABLED_KEY = "eclipse_auto_select_enabled"
+    private const val ROTATION_CURSOR_KEY = "eclipse_server_rotation_cursor"
+
+    private val connectionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var connectionJob: Job? = null
+    private val nativeMeasureMutex = Mutex()
+    private val nativeProbeExecutor = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "eclipse-native-probe").apply { isDaemon = true }
+    }
+    @Volatile
+    private var expectedCoreStop = false
+    @Volatile
+    private var unexpectedShutdownHandling = false
 
     @Volatile
     private var isReloading = false
@@ -109,6 +129,10 @@ object CoreServiceManager {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             return false
         }
+        if (connectionJob?.isActive == true) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Manager: Connection attempt already in progress")
+            return true
+        }
 
         val service = getService()
         if (service == null) {
@@ -137,20 +161,14 @@ object CoreServiceManager {
         ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
         currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface)
         startNetworkMonitor(service)
-        // ECLIPSE: авто-переподключение — экспериментальная функция,
-        // по умолчанию выключена, включается пользователем вручную в
-        // настройках. Ключ буквально совпадает с тем, что использует
-        // SettingsActivity.kt для того же переключателя.
-        if (MmkvManager.decodeSettingsBool("eclipse_auto_reconnect_enabled", false)) {
-            startHealthCheck(service)
-        }
+        // Подбор сервера, запуск ядра и проверка живого туннеля идут в фоне.
+        // До успешной проверки UI получает только CONNECTING.
+        startConnection(service, excludedGuid = null)
     }
 
     @Throws(Exception::class)
-    private fun launchCore(service: Service, vpnInterface: ParcelFileDescriptor?, isReload: Boolean = false) {
-        val guid = MmkvManager.getSelectServer() ?: error("No server selected")
+    private fun launchCore(service: Service, vpnInterface: ParcelFileDescriptor?, guid: String) {
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
@@ -181,6 +199,9 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
+        // Only clear the intentional-stop guard after the new core is confirmed running;
+        // a late shutdown callback from the previous core must not tear the new session down.
+        expectedCoreStop = false
 
         if (browserDialer != null) {
             browserDialer!!.stop()
@@ -200,11 +221,254 @@ object CoreServiceManager {
             else -> {}
         }
 
-        if (!isReload) {
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
-        }
         NotificationManager.startSpeedNotification()
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
+    }
+
+    private fun startConnection(service: Service, excludedGuid: String?) {
+        val previous = connectionJob
+        connectionJob = connectionScope.launch {
+            previous?.cancelAndJoin()
+            runConnectionSession(service, excludedGuid)
+        }
+    }
+
+    /**
+     * One connection session: probe server candidates, launch the chosen one and verify its
+     * live data plane. Nothing is reported as connected until [launchCandidate] succeeds.
+     */
+    private suspend fun runConnectionSession(service: Service, excludedGuid: String?) {
+        stopHealthCheck()
+        isReloading = true
+        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STARTING, "")
+        val previousGuid = MmkvManager.getSelectServer()
+        var connected = false
+        try {
+            val candidates = buildServerCandidates(previousGuid, excludedGuid)
+            if (candidates.isEmpty()) error("No servers available")
+
+            val autoSelect = previousGuid.isNullOrBlank() ||
+                MmkvManager.decodeSettingsBool(AUTO_SELECT_ENABLED_KEY, false)
+            val preferFastest = autoSelect || excludedGuid != null
+            // The window keeps a fresh winner at position 0 but rotates stale/failed
+            // tails, so repeated attempts eventually reach every server in a long list.
+            val rotationStart = readRotationCursor()
+
+            val coordinator = ConnectionCoordinator(
+                probe = object : ConnectionProbe {
+                    override suspend fun probe(guid: String): Long {
+                        val result = CoreConfigManager.getV2rayConfig4Speedtest(service, guid)
+                        if (!result.status) {
+                            MmkvManager.encodeServerTestDelayMillis(guid, -1L)
+                            return -1L
+                        }
+                        val delay = nativeMeasureMutex.withLock {
+                            nativeWithTimeout(CANDIDATE_PROBE_TIMEOUT_MS, -1L) {
+                                CoreNativeManager.measureOutboundDelay(
+                                    result.content,
+                                    SettingsManager.getDelayTestUrl(),
+                                )
+                            }
+                        }
+                        MmkvManager.encodeServerTestDelayMillis(guid, if (delay > 0L) delay else -1L)
+                        return if (delay > 0L) delay else -1L
+                    }
+                },
+                launcher = object : ConnectionLauncher {
+                    override suspend fun launch(guid: String): Boolean = launchCandidate(service, guid)
+                },
+            )
+
+            val outcome = coordinator.connect(
+                candidates = candidates,
+                selectedGuid = previousGuid,
+                preferFastest = preferFastest,
+                rotationStart = rotationStart,
+                now = System.currentTimeMillis(),
+            )
+            if (outcome.connectedGuid == null) {
+                writeRotationCursor(outcome.nextCursor)
+                error("All servers failed the live connection check")
+            }
+
+            connected = true
+            isReloading = false
+            writeRotationCursor(0)
+            if (excludedGuid != null) lastServerSwitchAtMs = System.currentTimeMillis()
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_SERVER_SELECTED, outcome.connectedGuid)
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
+            startHealthCheck(service)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Connection failed: ${e.message}", e)
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_SERVER_SELECTED, previousGuid.orEmpty())
+            MessageHelper.sendMsg2UI(
+                service,
+                AppConfig.MSG_STATE_START_FAILURE,
+                e.message?.takeIf { it.isNotBlank() } ?: "Connection failed",
+            )
+            stopServiceAfterFailure(service)
+        } finally {
+            if (!connected && previousGuid != null) {
+                MmkvManager.setSelectServer(previousGuid)
+            }
+            isReloading = false
+        }
+    }
+
+    private fun buildServerCandidates(
+        selectedGuid: String?,
+        excludedGuid: String?,
+    ): List<ServerCandidate> {
+        val selectedConfig = selectedGuid?.let { MmkvManager.decodeServerConfig(it) }
+        val group = selectedConfig
+            ?.let { MmkvManager.decodeServerList(it.subscriptionId.orEmpty()) }
+            ?.takeIf { it.isNotEmpty() }
+            ?: MmkvManager.decodeAllServerList()
+        val guids = LinkedHashSet<String>()
+        selectedGuid?.let { if (selectedConfig != null) guids.add(it) }
+        guids.addAll(group)
+
+        return guids
+            .filter { it != excludedGuid && MmkvManager.decodeServerConfig(it) != null }
+            .map { guid ->
+                val affiliation = MmkvManager.decodeServerAffiliationInfo(guid)
+                ServerCandidate(
+                    guid = guid,
+                    delayMillis = affiliation?.testDelayMillis ?: 0L,
+                    testedAtMillis = affiliation?.testDelayTimeMillis ?: 0L,
+                )
+            }
+    }
+
+    /**
+     * A native measurement can hang on a half-dead node. Bound every real probe/live check
+     * so a stuck JNI call cannot keep the UI in CONNECTING forever.
+     */
+    private suspend fun <T> nativeWithTimeout(timeoutMs: Long, fallback: T, block: () -> T): T =
+        withContext(Dispatchers.IO) {
+            val future = nativeProbeExecutor.submit(Callable { block() })
+            try {
+                future.get(timeoutMs, TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                future.cancel(true)
+                LogUtil.w(AppConfig.TAG, "StartCore-Manager: Native measurement timed out after ${timeoutMs}ms")
+                fallback
+            } catch (e: InterruptedException) {
+                future.cancel(true)
+                Thread.currentThread().interrupt()
+                fallback
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Native measurement failed", e)
+                fallback
+            }
+        }
+
+    private suspend fun launchCandidate(service: Service, guid: String): Boolean {
+        return try {
+            MmkvManager.setSelectServer(guid)
+            stopCoreForAttempt()
+            launchCore(service, currentVpnInterface, guid)
+            val delay = nativeMeasureMutex.withLock {
+                nativeWithTimeout(LIVE_CHECK_TIMEOUT_MS, -1L) {
+                    coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                }
+            }
+            if (delay > 0L) {
+                MmkvManager.encodeServerTestDelayMillis(guid, delay)
+                LogUtil.i(AppConfig.TAG, "StartCore-Manager: Live tunnel verified for $guid, ${delay}ms")
+                true
+            } else {
+                LogUtil.w(AppConfig.TAG, "StartCore-Manager: Live tunnel check failed for $guid")
+                MmkvManager.encodeServerTestDelayMillis(guid, -1L)
+                stopCoreForAttempt()
+                false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Candidate $guid failed to start", e)
+            MmkvManager.encodeServerTestDelayMillis(guid, -1L)
+            stopCoreForAttempt()
+            false
+        }
+    }
+
+    private fun stopCoreForAttempt() {
+        expectedCoreStop = true
+        try {
+            if (isRunning()) coreController.stopLoop()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop core after a failed attempt", e)
+        }
+    }
+
+    private suspend fun stopServiceAfterFailure(service: Service) {
+        withContext(NonCancellable) {
+            expectedCoreStop = true
+            stopHealthCheck()
+            try {
+                if (isRunning()) coreController.stopLoop()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop core after connection failure", e)
+            }
+            // CoreVpnService.stopAllService() closes the TUN descriptor.
+            try {
+                val control = serviceControl?.get()
+                if (control != null) {
+                    control.stopService()
+                } else {
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "StartCore-Manager: No VPN service control, cannot close TUN after failure",
+                    )
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop service after connection failure", e)
+            }
+        }
+    }
+
+    private fun readRotationCursor(): Int =
+        MmkvManager.decodeSettingsInt(ROTATION_CURSOR_KEY, 0).coerceAtLeast(0)
+
+    private fun writeRotationCursor(value: Int) {
+        MmkvManager.encodeSettings(ROTATION_CURSOR_KEY, value.coerceAtLeast(0))
+    }
+
+    /**
+     * A shutdown that was not requested by a session/reload/stop means the core died.
+     * Leaving the TUN up in that state would show a VPN key while all traffic is black-holed,
+     * so stop the service and let [CoreVpnService.stopAllService] close the descriptor.
+     */
+    private fun handleUnexpectedCoreShutdown() {
+        if (unexpectedShutdownHandling || expectedCoreStop || isReloading) return
+        unexpectedShutdownHandling = true
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                clearConnectionStateAfterCoreStop()
+                val service = getService()
+                LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core stopped unexpectedly, closing TUN")
+                if (service != null) {
+                    MessageHelper.sendMsg2UI(
+                        service,
+                        AppConfig.MSG_STATE_START_FAILURE,
+                        "Core stopped unexpectedly",
+                    )
+                    serviceControl?.get()?.stopService()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to handle unexpected core shutdown", e)
+            } finally {
+                unexpectedShutdownHandling = false
+            }
+        }
+    }
+
+    private fun clearConnectionStateAfterCoreStop() {
+        stopHealthCheck()
+        connectionTestScope.coroutineContext.cancelChildren()
     }
 
     /**
@@ -214,6 +478,10 @@ object CoreServiceManager {
      */
     fun stopCoreLoop(): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
+        connectionJob?.cancel()
+        connectionJob = null
+        expectedCoreStop = true
+        isReloading = false
         val service = getService() ?: return false
 
         networkMonitor?.unregister()
@@ -262,21 +530,28 @@ object CoreServiceManager {
         healthCheckJob?.cancel()
         healthCheckConsecutiveFailures = 0
         healthCheckJob = CoroutineScope(Dispatchers.IO).launch {
+            var interval = HEALTH_CHECK_INTERVAL_MS
             while (isActive) {
-                delay(HEALTH_CHECK_INTERVAL_MS)
+                delay(interval)
+                if (!MmkvManager.decodeSettingsBool(HEALTH_CHECK_ENABLED_KEY, true)) {
+                    interval = HEALTH_CHECK_INTERVAL_MS
+                    continue
+                }
                 if (!isRunning() || isReloading) continue
                 val healthy = checkTunnelHealth(service)
                 if (healthy) {
                     healthCheckConsecutiveFailures = 0
+                    interval = HEALTH_CHECK_INTERVAL_MS
                 } else {
                     healthCheckConsecutiveFailures++
+                    interval = (interval * 2).coerceAtMost(HEALTH_CHECK_MAX_INTERVAL_MS)
                     LogUtil.w(
                         AppConfig.TAG,
                         "StartCore-Manager: Health check failed ($healthCheckConsecutiveFailures/$HEALTH_CHECK_FAILURE_THRESHOLD)"
                     )
                     if (healthCheckConsecutiveFailures >= HEALTH_CHECK_FAILURE_THRESHOLD) {
                         healthCheckConsecutiveFailures = 0
-                        trySwitchToFasterAlternative(service)
+                        if (trySwitchToFasterAlternative(service)) return@launch
                     }
                 }
             }
@@ -289,51 +564,36 @@ object CoreServiceManager {
         healthCheckConsecutiveFailures = 0
     }
 
-    // ECLIPSE: та же логика измерения, что и настоящий рабочий тест пинга
-    // (не поддельный HTTP-запрос в обход движка) — через
-    // measureOutboundDelay, гарантированно проверяет именно текущий
-    // активный туннель, а не что-то ещё.
+    // ECLIPSE: проверяем именно активное ядро (coreController.measureDelay), а не
+    // отдельный временный конфиг. measureDelay использует тот же живой core и его
+    // текущий outbound, поэтому ловит мёртвый VLESS/REALITY при формально живом TUN.
     private suspend fun checkTunnelHealth(service: Service): Boolean {
-        val guid = MmkvManager.getSelectServer() ?: return false
-        val result = CoreConfigManager.getV2rayConfig4Speedtest(service, guid)
-        if (!result.status) return false
-        val delayMs = CoreNativeManager.measureOutboundDelay(result.content, SettingsManager.getDelayTestUrl())
+        if (!isRunning() || MmkvManager.getSelectServer() == null) return false
+        val delayMs = nativeMeasureMutex.withLock {
+            nativeWithTimeout(LIVE_CHECK_TIMEOUT_MS, -1L) {
+                coreController.measureDelay(SettingsManager.getDelayTestUrl())
+            }
+        }
         return delayMs > 0L
     }
 
-    // ECLIPSE: выбирает самый быстрый (по уже сохранённому testDelayMillis
-    // из прошлых тестов) сервер в той же группе/подписке, кроме текущего,
-    // и переключается на него через уже существующий reloadCore() —
-    // reloadCore() сам перечитывает MmkvManager.getSelectServer() заново
-    // при каждом вызове, поэтому достаточно сначала поменять выбранный
-    // сервер. Ограничение по времени между переключениями — не чаще раза
-    // в HEALTH_CHECK_MIN_SWITCH_INTERVAL_MS, чтобы не создавать петлю
-    // частых переключений при общей нестабильности сети.
-    private fun trySwitchToFasterAlternative(service: Service) {
+    // ECLIPSE: перед переключением кандидаты заново проверяются реальным пингом
+    // (ConnectionCoordinator), после запуска — живым measureDelay. Старые
+    // testDelayMillis используются только в пределах TTL и не являются истиной.
+    private fun trySwitchToFasterAlternative(service: Service): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastServerSwitchAtMs < HEALTH_CHECK_MIN_SWITCH_INTERVAL_MS) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Skip auto-switch, too soon since last switch")
-            return
+            return false
         }
-        val currentGuid = MmkvManager.getSelectServer() ?: return
-        val subId = currentConfig?.subscriptionId.orEmpty()
-        val candidate = MmkvManager.decodeServerList(subId)
-            .asSequence()
-            .filter { it != currentGuid }
-            .mapNotNull { guid ->
-                val aff = MmkvManager.decodeServerAffiliationInfo(guid)
-                if (aff != null && aff.testDelayMillis > 0L) guid to aff.testDelayMillis else null
-            }
-            .minByOrNull { it.second }
-            ?.first
-        if (candidate == null) {
-            LogUtil.w(AppConfig.TAG, "StartCore-Manager: No healthy alternative server found for auto-switch")
-            return
-        }
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Auto-switching from $currentGuid to $candidate")
+        val currentGuid = MmkvManager.getSelectServer() ?: return false
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Health failed, probing alternatives to $currentGuid")
         lastServerSwitchAtMs = now
-        MmkvManager.setSelectServer(candidate)
-        reloadCore()
+        if (isReloading) return false
+        // The new session excludes the current node, probes candidates and verifies the
+        // selected one before reporting success. On total failure it tears the service down.
+        startConnection(service, excludedGuid = currentGuid)
+        return true
     }
 
     private fun startNetworkMonitor(service: Service) {
@@ -360,28 +620,12 @@ object CoreServiceManager {
     private fun reloadCore(): Boolean {
         if (isReloading) return false
         val service = getService() ?: return false
-        if (!isRunning()) return false
+        if (serviceControl?.get() == null) return false
 
-        return try {
-            val tunFd = currentVpnInterface
-
-            isReloading = true
-            connectionTestScope.coroutineContext.cancelChildren()
-            LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
-
-            coreController.stopLoop()
-            launchCore(service, tunFd, isReload = true)
-
-            LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
-            true
-        } catch (e: Exception) {
-            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
-            false
-        } finally {
-            isReloading = false
-        }
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
+        connectionTestScope.coroutineContext.cancelChildren()
+        startConnection(service, excludedGuid = null)
+        return true
     }
 
     /**
@@ -434,7 +678,9 @@ object CoreServiceManager {
             var errorStr = ""
 
             try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                time = nativeMeasureMutex.withLock {
+                    coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                 errorStr = e.message?.substringAfter("\":").orEmpty()
@@ -442,7 +688,9 @@ object CoreServiceManager {
             if (time == -1L) {
                 ensureActive()
                 try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    time = nativeMeasureMutex.withLock {
+                        coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    }
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                     errorStr = e.message?.substringAfter("\":").orEmpty()
@@ -499,6 +747,9 @@ object CoreServiceManager {
          */
         override fun shutdown(): Long {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: CoreCallback shutdown")
+            if (!expectedCoreStop && !isReloading) {
+                handleUnexpectedCoreShutdown()
+            }
             return 0
         }
 

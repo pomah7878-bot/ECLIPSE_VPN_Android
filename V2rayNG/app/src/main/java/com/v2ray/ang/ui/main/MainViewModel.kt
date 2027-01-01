@@ -129,6 +129,7 @@ class MainViewModel(
         when (event) {
             MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
+            MainServiceEvent.StateStarting -> updateConnectingState()
             MainServiceEvent.StateStartSuccess -> {
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
@@ -144,6 +145,11 @@ class MainViewModel(
             }
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
+            is MainServiceEvent.ServerSelected -> {
+                if (event.guid.isNotBlank()) {
+                    _uiState.update { it.copy(selectedGuid = event.guid) }
+                }
+            }
             is MainServiceEvent.MeasureDelayResult -> {
                 if (!uiState.value.isRunning || !testRequests.completeCurrent(event.requestId)) return
                 _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result)) }
@@ -220,6 +226,7 @@ class MainViewModel(
 
     internal fun formatStatus(status: MainStatus): String = when (status) {
         MainStatus.Disconnected -> dataSource.getString(R.string.connection_not_connected)
+        MainStatus.Connecting -> dataSource.getString(R.string.connection_connecting)
         MainStatus.Connected -> dataSource.getString(R.string.connection_connected)
         MainStatus.Testing -> dataSource.getString(R.string.connection_test_testing)
         is MainStatus.TestProgress -> dataSource.getString(
@@ -921,6 +928,18 @@ class MainViewModel(
     }
 
     // ---------- Running state ----------
+    private fun updateConnectingState() {
+        if (!testRequests.isTesting) testRequests.invalidateCurrent()
+        _uiState.update { state ->
+            state.copy(
+                isRunning = false,
+                connectionStartTimeMs = null,
+                isTesting = testRequests.isTesting,
+                status = MainStatus.Connecting,
+            )
+        }
+    }
+
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->

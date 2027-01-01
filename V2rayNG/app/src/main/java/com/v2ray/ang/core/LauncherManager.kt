@@ -22,10 +22,8 @@ import com.v2ray.ang.util.Utils
 object LauncherManager {
 
     fun startServiceFromToggle(context: Context): Boolean {
-        if (MmkvManager.getSelectServer().isNullOrEmpty()) {
-            context.toast(R.string.app_tile_first_use)
-            return false
-        }
+        // With no stored selection the daemon still starts and probes candidates;
+        // it does not require a manual choice first.
         try {
             startContextService(context)
         } catch (e: Exception) {
@@ -74,31 +72,35 @@ object LauncherManager {
         // The check is performed in CoreServiceManager when the service starts in the daemon process.
 
         val guid = MmkvManager.getSelectServer()
-            ?: run {
-                LogUtil.e(AppConfig.TAG, "LauncherManager: No server selected")
-                error(context.getString(R.string.app_tile_first_use))
-            }
+        if (guid == null) {
+            // No stored selection is fine when auto-select is enabled: the daemon will
+            // probe candidates and choose a working server before starting the core.
+            // No stored selection is fine: the daemon probes candidates and picks
+            // a working server before starting the core. This also applies when the
+            // optional "prefer fastest" switch is off.
+            LogUtil.i(AppConfig.TAG, "LauncherManager: No server selected, daemon will probe candidates")
+        } else {
+            val config = MmkvManager.decodeServerConfig(guid)
+                ?: run {
+                    LogUtil.e(AppConfig.TAG, "LauncherManager: Failed to decode server config")
+                    error(context.getString(R.string.toast_config_file_invalid))
+                }
 
-        val config = MmkvManager.decodeServerConfig(guid)
-            ?: run {
-                LogUtil.e(AppConfig.TAG, "LauncherManager: Failed to decode server config")
+            if (!config.configType.isComplexType()
+                && !Utils.isValidUrl(config.server)
+                && !Utils.isPureIpAddress(config.server.orEmpty())
+            ) {
+                LogUtil.e(AppConfig.TAG, "LauncherManager: Invalid server configuration")
                 error(context.getString(R.string.toast_config_file_invalid))
             }
 
-        if (!config.configType.isComplexType()
-            && !Utils.isValidUrl(config.server)
-            && !Utils.isPureIpAddress(config.server.orEmpty())
-        ) {
-            LogUtil.e(AppConfig.TAG, "LauncherManager: Invalid server configuration")
-            error(context.getString(R.string.toast_config_file_invalid))
+            if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
+                context.toastError(R.string.toast_allow_insecure_deprecated)
+                Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
+            }
         }
 
         SettingsManager.refreshRuntimeSocksPort()
-
-        if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
-            context.toastError(R.string.toast_allow_insecure_deprecated)
-            Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
-        }
 
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING)) {
             context.toast(R.string.toast_warning_pref_proxysharing_short)
@@ -138,4 +140,5 @@ object LauncherManager {
             throw e
         }
     }
+
 }

@@ -78,7 +78,7 @@ class ProfileReplacementTest {
     }
 
     @Test
-    fun `selects the first profile when there is no current selection`() {
+    fun `does not blindly select the first profile when there is no current selection`() {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = linkedMapOf(
                 "first" to profile(server = "first"),
@@ -88,7 +88,7 @@ class ProfileReplacementTest {
             selectedProfile = null,
         )
 
-        assertEquals("first", result)
+        assertNull(result)
     }
 
     @Test

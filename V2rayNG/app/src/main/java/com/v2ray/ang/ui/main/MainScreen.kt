@@ -164,8 +164,8 @@ fun MainScreen(
         val eclipseBackgroundGradient = if (isDarkTheme) {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFF16141A),
-                    Color(0xFF0B0B0F),
+                    Color(0xFF0A0F1A),
+                    Color(0xFF05070D),
                 )
             )
         } else {

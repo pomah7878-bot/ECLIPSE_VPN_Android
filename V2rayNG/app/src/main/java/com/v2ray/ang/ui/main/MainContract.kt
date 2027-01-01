@@ -7,6 +7,7 @@ import com.v2ray.ang.dto.LocateTarget
 /** Locale-neutral state formatted only when it reaches the main UI. */
 sealed interface MainStatus {
     data object Disconnected : MainStatus
+    data object Connecting : MainStatus
     data object Connected : MainStatus
     data object Testing : MainStatus
     data class TestProgress(val progress: String) : MainStatus

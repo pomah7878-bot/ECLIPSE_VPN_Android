@@ -170,11 +170,11 @@ fun SettingsScreen(
     // PREF_FONT_SCALE в ThemeManager (Theme.kt) — это одно и то же
     // хранилище MMKV, просто константа там private и недоступна отсюда.
     var fontScale by rememberMmkvString("eclipse_font_scale", "1.0")
-    // ECLIPSE: авто-переподключение при "тихом" сбое (когда туннель
-    // формально работает, но трафик не идёт) — экспериментальная функция,
-    // по умолчанию выключена. Ключ буквально совпадает с тем, что читает
-    // CoreServiceManager.kt перед запуском проверки.
-    var autoReconnectEnabled by rememberMmkvBool("eclipse_auto_reconnect_enabled", false)
+    // ECLIPSE: health-monitor проверяет живое ядро и при сбое переключает сервер.
+    // По умолчанию включён; ключ совпадает с CoreServiceManager.kt.
+    var autoReconnectEnabled by rememberMmkvBool("eclipse_auto_reconnect_enabled", true)
+    // ECLIPSE: автоподбор сервера с реальной HTTPS-проверкой при подключении.
+    var autoSelectEnabled by rememberMmkvBool("eclipse_auto_select_enabled", false)
 
     var ipv6Enabled by rememberMmkvBool(AppConfig.PREF_IPV6_ENABLED, false)
     var preferIpv6 by rememberMmkvBool(AppConfig.PREF_PREFER_IPV6, false)
@@ -302,8 +302,16 @@ fun SettingsScreen(
                     }
                 )
                 SettingsSwitchItem(
+                    title = "Автоподбор сервера",
+                    summary = "Если сервер не выбран — проверяет серверы через Xray и выбирает рабочий. Включено — предпочитает самый быстрый. Выключено при выбранном сервере — сначала проверяет выбранный, затем перебирает остальные",
+                    checked = autoSelectEnabled,
+                    onCheckedChange = {
+                        autoSelectEnabled = it
+                    }
+                )
+                SettingsSwitchItem(
                     title = "Авто-переподключение при сбое",
-                    summary = "Периодически проверяет интернет через туннель; при повторных сбоях переключается на другой сервер из той же подписки",
+                    summary = "Периодически проверяет текущее ядро; при повторных сбоях проверяет альтернативы и переключается на рабочий сервер",
                     checked = autoReconnectEnabled,
                     onCheckedChange = {
                         autoReconnectEnabled = it

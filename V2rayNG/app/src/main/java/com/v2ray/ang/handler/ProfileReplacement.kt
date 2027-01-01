@@ -6,7 +6,8 @@ internal object ProfileReplacement {
 
     /**
      * Finds the profile that should become selected after publishing a replacement batch.
-     * The first profile becomes selected when the store has no current selection.
+     * With no current selection no profile is chosen blindly: the connect flow probes
+     * candidates with a real HTTPS check and selects the first working one.
      */
     fun findSelectedReplacement(
         profiles: Map<String, ProfileItem>,
@@ -14,7 +15,7 @@ internal object ProfileReplacement {
         selectedProfile: ProfileItem?,
     ): String? {
         if (profiles.isEmpty()) return null
-        if (currentSelection.isNullOrBlank()) return profiles.keys.first()
+        if (currentSelection.isNullOrBlank()) return null
         if (selectedProfile == null) return null
 
         if (selectedProfile.remarks.isNotBlank()) {

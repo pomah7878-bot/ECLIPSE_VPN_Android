@@ -50,10 +50,7 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
 
-        if (MmkvManager.getSelectServer().isNullOrEmpty()) {
-            LogUtil.w(AppConfig.TAG, "BootReceiver: No server selected")
-            return
-        }
+        // No stored selection is allowed: the daemon probes candidates on start.
 
         LogUtil.i(AppConfig.TAG, "BootReceiver: Starting V2Ray service")
         LauncherManager.startService(context)

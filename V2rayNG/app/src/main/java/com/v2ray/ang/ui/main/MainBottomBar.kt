@@ -131,9 +131,9 @@ fun MainBottomBar(
         val coronaGradient = if (isRunning) {
             Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to Color(0xFF16141A),
-                    0.7f to Color(0xFF16141A),
-                    1.0f to Color(0xFFD69E4A),
+                    0.0f to Color(0xFF05070D),
+                    0.7f to Color(0xFF05070D),
+                    1.0f to Color(0xFFD8B45A),
                 )
             )
         } else {
@@ -164,15 +164,15 @@ fun MainBottomBar(
             contentAlignment = Alignment.Center
         ) {
             if (isRunning) {
-                // ECLIPSE: настоящее неоновое свечение зелёного цвета при
-                // подключении — размытие (blur), а не поддельный градиент.
-                Box(
-                    modifier = Modifier
-                        .size(70.dp)
-                        .blur(26.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF2ECC71).copy(alpha = 0.85f))
-                )
+            // ECLIPSE: неоновое свечение светло-золотым при
+            // подключении — размытие (blur), а не поддельный градиент.
+            Box(
+                modifier = Modifier
+                    .size(70.dp)
+                    .blur(26.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF3DC9A).copy(alpha = 0.85f))
+            )
             }
             FloatingActionButton(
                 onClick = { onAction(MainAction.ToggleService) },
@@ -193,7 +193,7 @@ fun MainBottomBar(
                         .size(88.dp)
                         .clip(CircleShape)
                         .background(coronaGradient)
-                        .border(2.dp, Color(0xFFD69E4A), CircleShape),
+                        .border(2.dp, Color(0xFFD8B45A), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -202,7 +202,7 @@ fun MainBottomBar(
                         contentDescription = stringResource(
                             if (isRunning) R.string.acc_stop else R.string.acc_start
                         ),
-                        tint = if (isRunning) Color(0xFF2ECC71) else Color.White,
+                        tint = if (isRunning) Color(0xFFF3DC9A) else Color.White,
                         modifier = Modifier.size(32.dp)
                     )
                 }
