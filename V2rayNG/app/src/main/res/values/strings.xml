@@ -23,7 +23,7 @@
     <string name="purchase_oauth_vk">Войти через VK</string>
     <string name="purchase_your_keys">Ваши ключи</string>
     <string name="purchase_import_key_button">Добавить в приложение</string>
-    <string name="purchase_key_imported">✓ Добавлено</string>
+    <string name="purchase_key_imported">Добавлено</string>
     <string name="purchase_link_account_hint">Уже покупали подписку через бота? Введите код из бота, чтобы увидеть свои ключи.</string>
     <string name="purchase_link_account_button">Привязать аккаунт</string>
     <string name="purchase_buy_more_button">Купить подписку</string>
@@ -32,7 +32,7 @@
     <string name="purchase_renew_select_tariff">Выберите тариф для продления</string>
     <string name="purchase_telegram_hint">Откройте бота, чтобы получать уведомления и управлять подпиской из Telegram.</string>
     <string name="purchase_open_telegram_button">Открыть в Telegram</string>
-    <string name="purchase_trial_title">🎁 Пробный период бесплатно</string>
+    <string name="purchase_trial_title">Пробный период бесплатно</string>
     <string name="purchase_trial_hint">Попробуйте сервис перед покупкой — без оплаты.</string>
     <string name="purchase_trial_button">Попробовать бесплатно</string>
     <string name="title_buy_key">Купить ключ</string>
@@ -599,5 +599,45 @@
     <string name="tasker_blurb_stop">Stop %1$s</string>
     <string name="connection_test_empty_message">no details available</string>
     <string name="value_unknown">unknown</string>
+
+    <!-- ECLIPSE dashboard -->
+    <string name="eclipse_tab_home">Home</string>
+    <string name="eclipse_tab_servers">Servers</string>
+    <string name="eclipse_tab_logs">Logs</string>
+    <string name="eclipse_tab_more">More</string>
+    <string name="eclipse_profile_cd">Profile</string>
+    <string name="eclipse_connect">CONNECT</string>
+    <string name="eclipse_connecting">CONNECTING</string>
+    <string name="eclipse_connected">CONNECTED</string>
+    <string name="eclipse_vpn_off">VPN is off</string>
+    <string name="eclipse_vpn_on">VPN is connected</string>
+    <string name="eclipse_vpn_checking">Checking connection</string>
+    <string name="eclipse_vpn_connecting">Connecting</string>
+    <string name="eclipse_status_off_hint">Tap the button to connect</string>
+    <string name="eclipse_status_on_hint">Tap to test the connection</string>
+    <string name="eclipse_status_connecting_hint">Probing servers and verifying the tunnel</string>
+    <string name="eclipse_status_checking_hint">Real HTTPS check through the active core</string>
+    <string name="eclipse_tile_server_auto">Auto-select server</string>
+    <string name="eclipse_tile_server_auto_hint">Fast connection to a working server</string>
+    <string name="eclipse_tile_server_manual_hint">Selected manually</string>
+    <string name="eclipse_tile_server_fast_hint">Fastest working server first</string>
+    <string name="eclipse_tile_routing">Routing</string>
+    <string name="eclipse_tile_routing_hint">Rules and domains</string>
+    <string name="eclipse_stat_download">Download</string>
+    <string name="eclipse_stat_upload">Upload</string>
+    <string name="eclipse_stat_ping">Ping</string>
+    <string name="eclipse_ping_unit">ms</string>
+    <string name="eclipse_error_health">Health check failed</string>
+    <string name="eclipse_dashboard_continue">Continue</string>
+    <string name="eclipse_dashboard_skip">Skip</string>
+    <string name="eclipse_dashboard_got_it">Got it</string>
+    <string name="eclipse_onboarding_servers_title">Servers</string>
+    <string name="eclipse_onboarding_servers_text">The Servers tab keeps the full v2rayNG list, subscriptions and import tools. Tap it in the floating dock or use the server tile on the dashboard.</string>
+    <string name="eclipse_onboarding_power_title">Connect</string>
+    <string name="eclipse_onboarding_power_text">The large golden disc connects and disconnects the VPN. It reports Connected only after the tunnel has been verified.</string>
+    <string name="eclipse_onboarding_menu_title">More and keys</string>
+    <string name="eclipse_onboarding_menu_text">Use the More tab in the dock to open keys, purchases, routing, backups and settings. The gear button in the header opens settings directly.</string>
+    <string name="eclipse_servers_empty_title">No servers yet</string>
+    <string name="eclipse_servers_empty_text">Add a profile or import a subscription with the + button. The full v2rayNG profile list will appear here.</string>
 
 </resources>

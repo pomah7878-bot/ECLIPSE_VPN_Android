@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +54,8 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.compose.ItemDivider
+import com.v2ray.ang.ui.compose.EclipseColors
+import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.ReorderableGridItem
 import com.v2ray.ang.ui.compose.ReorderableListItem
 import com.v2ray.ang.ui.compose.colorConfigType
@@ -322,24 +325,24 @@ private fun ServerItemColumn(
 // через несколько уровней функций от списка вниз до карточки — риск
 // ошибиться в сигнатурах нескольких мест сразу). testDelayMillis <= 0
 // значит "не тестировался" или "ошибка" — медали не показываем.
-private fun speedMedal(testDelayMillis: Long): String? = when {
+private fun speedStarColor(testDelayMillis: Long): Color? = when {
     testDelayMillis <= 0L -> null
-    testDelayMillis <= 30L -> "\uD83E\uDD47" // 🥇
-    testDelayMillis <= 80L -> "\uD83E\uDD48" // 🥈
-    testDelayMillis <= 200L -> "\uD83E\uDD49" // 🥉
+    testDelayMillis <= 30L -> EclipseColors.GoldLight
+    testDelayMillis <= 80L -> EclipseColors.Gold
+    testDelayMillis <= 200L -> EclipseColors.GoldDeep
     else -> null
 }
 
 private fun protocolBadgeColor(typeDescription: String): Color {
     val protocol = typeDescription.substringBefore(" / ").trim().uppercase()
     return when {
-        protocol.startsWith("VLESS") -> Color(0xFF4A90D9)
-        protocol.startsWith("VMESS") -> Color(0xFF9B59B6)
-        protocol.startsWith("TROJAN") -> Color(0xFFE74C3C)
-        protocol.startsWith("SHADOWSOCKS") || protocol == "SS" -> Color(0xFF2ECC71)
-        protocol.startsWith("HYSTERIA") -> Color(0xFF17A2B8)
-        protocol.startsWith("WIREGUARD") -> Color(0xFFE9A23B)
-        protocol.startsWith("SOCKS") || protocol.startsWith("HTTP") -> Color(0xFF95A5A6)
+        protocol.startsWith("VLESS") -> EclipseColors.Gold
+        protocol.startsWith("VMESS") -> EclipseColors.GoldLight
+        protocol.startsWith("TROJAN") -> EclipseColors.Danger
+        protocol.startsWith("SHADOWSOCKS") || protocol == "SS" -> EclipseColors.Success
+        protocol.startsWith("HYSTERIA") -> EclipseColors.GoldLight
+        protocol.startsWith("WIREGUARD") -> EclipseColors.GoldDeep
+        protocol.startsWith("SOCKS") || protocol.startsWith("HTTP") -> EclipseColors.TextSecondary
         else -> colorConfigType
     }
 }
@@ -368,23 +371,32 @@ private fun ServerListItem(
     }
     // ECLIPSE: карточный вид — зазор между карточками, скругление, фон,
     // золотая рамка при выделении. Внутреннее содержимое Row не менялось.
-    val cardShape = RoundedCornerShape(16.dp)
+    val isDark = LocalDarkTheme.current
+    val cardShape = RoundedCornerShape(20.dp)
+    val cardTop = when {
+        isSelected && isDark -> Color(0xE62B2414)
+        isSelected -> Color(0xFFF7F0DE)
+        isDark -> Color(0xE6161E2D)
+        else -> Color(0xF7FFFFFF)
+    }
+    val cardBottom = when {
+        isSelected && isDark -> Color(0xE6151B28)
+        isSelected -> Color(0xFFFDFBF4)
+        isDark -> Color(0xE60B111C)
+        else -> Color(0xF2F7F9FC)
+    }
+    val cardBorder = when {
+        isSelected -> EclipseColors.Gold
+        isDark -> EclipseColors.Border
+        else -> EclipseColors.BorderLight
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(cardShape)
-            .background(
-                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainer
-            )
-            .then(
-                if (isSelected) {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary, cardShape)
-                } else {
-                    Modifier
-                }
-            )
+            .background(Brush.verticalGradient(listOf(cardTop, cardBottom)))
+            .border(if (isSelected) 1.2.dp else 1.dp, cardBorder, cardShape)
             .height(IntrinsicSize.Min)
             .semantics {
                 if (selectedStateDescription != null) {
@@ -421,8 +433,15 @@ private fun ServerListItem(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                speedMedal(row.testDelayMillis)?.let { medal ->
-                    Text(medal, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp))
+                speedStarColor(row.testDelayMillis)?.let { starColor ->
+                    Icon(
+                        painter = painterResource(R.drawable.ic_star_24dp),
+                        contentDescription = null,
+                        tint = starColor,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(16.dp)
+                    )
                 }
                 if (doubleColumnDisplay) {
                     IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(36.dp)) {

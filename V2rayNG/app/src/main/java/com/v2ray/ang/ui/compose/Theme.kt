@@ -1,14 +1,14 @@
 package com.v2ray.ang.ui.compose
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,10 +18,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.handler.MmkvManager
@@ -29,98 +31,188 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-private val LightColor = lightColorScheme(
-    primary = Color(0xFF9E7B37), // ECLIPSE deep gold (для контраста на светлом фоне)
-    onPrimary = Color(0xFFFFFFFF), // White
-    primaryContainer = Color(0xFFF3DC9A), // ECLIPSE light gold
-    onPrimaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    secondary = Color(0xFF9E7B37), // ECLIPSE deep gold
-    onSecondary = Color(0xFFFFFFFF), // White
-    secondaryContainer = Color(0xFFF3DC9A), // ECLIPSE light gold
-    onSecondaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    tertiary = Color(0xFF9E7B37), // ECLIPSE deep gold
-    onTertiary = Color(0xFFFFFFFF), // White
-    tertiaryContainer = Color(0xFFF3DC9A), // ECLIPSE light gold
-    onTertiaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    error = Color(0xFFBA1A1A), // Red
-    errorContainer = Color(0xFFFFDAD6), // Light Red
-    onError = Color(0xFFFFFFFF), // White
-    onErrorContainer = Color(0xFF410002), // Dark Red
-    background = Color(0xFFFFFFFF), // White
-    onBackground = Color(0xFF1C1B1F), // Near Black
-    surface = Color(0xFFFFFFFF), // White
-    onSurface = Color(0xFF1C1B1F), // Near Black
-    surfaceVariant = Color(0xFFE7E0EC), // Light Purple Gray
-    onSurfaceVariant = Color(0xFF49454F), // Dark Gray
-    outline = Color(0xFF79747E), // Medium Gray
-    outlineVariant = Color(0xFFCAC4D0), // Light Gray
-    inverseSurface = Color(0xFF313033), // Dark Gray
-    inverseOnSurface = Color(0xFFF4EFF4), // Very Light Gray
-    inversePrimary = Color(0xFFC0C0C0), // Silver Gray
-    scrim = Color(0xFF000000), // Black
-    surfaceTint = Color(0xFF000000), // Black
-    surfaceContainerLowest = Color(0xFFFFFFFF), // White
-    surfaceContainerLow = Color(0xFFF7F7F7), // Very Light Gray
-    surfaceContainer = Color(0xFFF1F1F1), // Light Gray
-    surfaceContainerHigh = Color(0xFFEBEBEB), // Light Gray
-    surfaceContainerHighest = Color(0xFFE5E5E5), // Light Gray
+/**
+ * ECLIPSE design tokens (canon: ECLIPSE_VPN_Windows/DESIGN_SYSTEM.md, Windows 0.9.34).
+ * Every screen in the legacy fork uses these values instead of Material defaults.
+ */
+object EclipseColors {
+    val Bg = Color(0xFF05070D)
+    val BgTop = Color(0xFF101521)
+    val Surface = Color(0xFF0B111C)
+    val SurfaceElevated = Color(0xFF111827)
+    val SurfaceHigh = Color(0xFF172033)
+    val Border = Color(0xFF252E40)
+    val Gold = Color(0xFFD8B45A)
+    val GoldLight = Color(0xFFF3DC9A)
+    val GoldDeep = Color(0xFF9E7B37)
+    val GoldGlow = Color(0x66D8B45A)
+    val Ember = Color(0xFFC79A45)
+    val OnGold = Color(0xFF05070D)
+    val TextPrimary = Color(0xFFF7F5EF)
+    val TextSecondary = Color(0xFFA9B3C5)
+    val TextMuted = Color(0xFF6F7A8E)
+    val Success = Color(0xFF2ED47A)
+    val Danger = Color(0xFFE0705A)
+    val DangerSoft = Color(0xFFE0786A)
+
+    val BgLight = Color(0xFFF4F5F9)
+    val SurfaceLight = Color(0xFFFFFFFF)
+    val SurfaceElevatedLight = Color(0xFFFFFFFF)
+    val BorderLight = Color(0xFFDDE2EC)
+    val GoldLightTheme = Color(0xFFA9740F)
+    val TextPrimaryLight = Color(0xFF12151C)
+    val TextSecondaryLight = Color(0xFF5C6474)
+    val TextMutedLight = Color(0xFF7A8291)
+}
+
+val EclipseTypography = Typography(
+    displayLarge = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.4).sp),
+    displayMedium = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.3).sp),
+    displaySmall = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.W800),
+    headlineLarge = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.W700),
+    headlineMedium = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.W700),
+    headlineSmall = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.W700),
+    titleLarge = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.W700),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.W700),
+    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.W700),
+    bodyLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.W500),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.W500),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.W500),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.W600),
+    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.W600),
+    labelSmall = TextStyle(fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.W500, letterSpacing = 0.8.sp),
 )
 
-private val DarkColor = darkColorScheme(
-    primary = Color(0xFFD8B45A), // ECLIPSE gold
-    onPrimary = Color(0xFF05070D), // ECLIPSE dark (текст на золотых кнопках)
-    primaryContainer = Color(0xFF9E7B37), // ECLIPSE deep gold
-    onPrimaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    secondary = Color(0xFFF3DC9A), // ECLIPSE light gold
-    onSecondary = Color(0xFF05070D), // ECLIPSE dark
-    secondaryContainer = Color(0xFF9E7B37), // ECLIPSE deep gold
-    onSecondaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    tertiary = Color(0xFFF3DC9A), // ECLIPSE light gold
-    onTertiary = Color(0xFF05070D), // ECLIPSE dark
-    tertiaryContainer = Color(0xFF9E7B37), // ECLIPSE deep gold
-    onTertiaryContainer = Color(0xFF05070D), // ECLIPSE dark
-    error = Color(0xFFFFB4AB), // Light Red
-    errorContainer = Color(0xFF93000A), // Dark Red
-    onError = Color(0xFF690005), // Deep Red
-    onErrorContainer = Color(0xFFFFDAD6), // Light Red
-    background = Color(0xFF05070D), // ECLIPSE dark (Windows token)
-    onBackground = Color(0xFFE8E6E3), // ECLIPSE Light Text
-    surface = Color(0xFF05070D), // ECLIPSE dark (Windows token)
-    onSurface = Color(0xFFE8E6E3), // ECLIPSE Light Text
-    surfaceVariant = Color(0xFF49454F), // Dark Gray
-    onSurfaceVariant = Color(0xFFCAC4D0), // Light Gray
-    outline = Color(0xFF938F99), // Grayish Purple
-    outlineVariant = Color(0xFF49454F), // Dark Gray
-    inverseSurface = Color(0xFFE6E1E5), // Light Gray
-    inverseOnSurface = Color(0xFF1C1B1F), // Near Black
-    inversePrimary = Color(0xFF000000), // Black
-    scrim = Color(0xFF000000), // Black
-    surfaceTint = Color(0xFFC0C0C0), // Silver Gray
-    surfaceContainerLowest = Color(0xFF0F0F12), // Near Black
-    surfaceContainerLow = Color(0xFF1A191D), // Dark Gray
-    surfaceContainer = Color(0xFF1E1D21), // Dark Gray
-    surfaceContainerHigh = Color(0xFF282729), // Dark Gray
-    surfaceContainerHighest = Color(0xFF333234), // Dark Gray
+val EclipseShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
-// Semantic Colors
-val colorPing = Color(0xFF009966) // Green
-val colorPingRed = Color(0xFFFF0099) // Pink Red
-val colorConfigType = Color(0xFF9E7B37) // ECLIPSE deep gold
-val colorFabActive = Color(0xFFD8B45A) // ECLIPSE gold
-val colorFabInactiveLight = Color(0xFF9C9C9C) // Gray
-val colorFabInactiveDark = Color(0xFF646464) // Dark Gray
-val dividerColorLight = Color(0xFFE0E0E0) // Light Gray
-val dividerColorDark = Color(0xFF424242) // Dark Gray
+private fun lightScheme() = lightColorScheme(
+    primary = EclipseColors.GoldLightTheme,
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF3DC9A),
+    onPrimaryContainer = EclipseColors.Bg,
+    inversePrimary = Color(0xFFD8B45A),
+    secondary = EclipseColors.GoldLightTheme,
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF3DC9A),
+    onSecondaryContainer = EclipseColors.Bg,
+    tertiary = Color(0xFF6B5A2E),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFEFE5C8),
+    onTertiaryContainer = Color(0xFF201A0A),
+    background = EclipseColors.BgLight,
+    onBackground = EclipseColors.TextPrimaryLight,
+    surface = EclipseColors.SurfaceLight,
+    onSurface = EclipseColors.TextPrimaryLight,
+    surfaceVariant = Color(0xFFE9EDF4),
+    onSurfaceVariant = EclipseColors.TextSecondaryLight,
+    surfaceTint = EclipseColors.GoldLightTheme,
+    inverseSurface = Color(0xFF1B2029),
+    inverseOnSurface = Color(0xFFF4F5F9),
+    error = Color(0xFFB5483A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD4),
+    onErrorContainer = Color(0xFF3A0E09),
+    outline = Color(0xFFB9C1CF),
+    outlineVariant = EclipseColors.BorderLight,
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFE8EBF1),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF9FAFC),
+    surfaceContainer = Color(0xFFF1F3F8),
+    surfaceContainerHigh = Color(0xFFEAEDF4),
+    surfaceContainerHighest = Color(0xFFE3E7EF),
+    primaryFixed = Color(0xFFF3DC9A),
+    primaryFixedDim = Color(0xFFD8B45A),
+    onPrimaryFixed = EclipseColors.Bg,
+    onPrimaryFixedVariant = Color(0xFF5A4A20),
+    secondaryFixed = Color(0xFFF3DC9A),
+    secondaryFixedDim = Color(0xFFD8B45A),
+    onSecondaryFixed = EclipseColors.Bg,
+    onSecondaryFixedVariant = Color(0xFF5A4A20),
+    tertiaryFixed = Color(0xFFEFE5C8),
+    tertiaryFixedDim = Color(0xFFD8C58F),
+    onTertiaryFixed = Color(0xFF201A0A),
+    onTertiaryFixedVariant = Color(0xFF4A3E20),
+)
 
-// Toast Colors 85%
-val toastNormalBgLight = Color(0xD9353A3E) // Dark Gray
-val toastNormalBgDark = Color(0xD94A4F54) // Darker Gray
-val toastSuccessBg = Color(0xD9388E3C) // Green
-val toastErrorBg = Color(0xD9D50000) // Red
-val toastInfoBg = Color(0xD93F51B5) // Indigo Blue
-val toastIconCircleBg = Color(0x33FFFFFF) // Semi-transparent White
-val toastTextColor = Color.White // White
+private fun darkScheme() = darkColorScheme(
+    primary = EclipseColors.Gold,
+    onPrimary = EclipseColors.OnGold,
+    primaryContainer = Color(0xFF2A2414),
+    onPrimaryContainer = EclipseColors.GoldLight,
+    inversePrimary = EclipseColors.GoldDeep,
+    secondary = EclipseColors.Gold,
+    onSecondary = EclipseColors.OnGold,
+    secondaryContainer = Color(0xFF2A2414),
+    onSecondaryContainer = EclipseColors.GoldLight,
+    tertiary = EclipseColors.GoldLight,
+    onTertiary = EclipseColors.OnGold,
+    tertiaryContainer = Color(0xFF2A2414),
+    onTertiaryContainer = EclipseColors.GoldLight,
+    background = EclipseColors.Bg,
+    onBackground = EclipseColors.TextPrimary,
+    surface = EclipseColors.Surface,
+    onSurface = EclipseColors.TextPrimary,
+    surfaceVariant = EclipseColors.SurfaceElevated,
+    onSurfaceVariant = EclipseColors.TextSecondary,
+    surfaceTint = EclipseColors.Gold,
+    inverseSurface = EclipseColors.TextPrimary,
+    inverseOnSurface = EclipseColors.Bg,
+    error = EclipseColors.Danger,
+    onError = EclipseColors.Bg,
+    errorContainer = Color(0xFF3A1C17),
+    onErrorContainer = Color(0xFFFFDAD2),
+    outline = Color(0xFF3A465C),
+    outlineVariant = EclipseColors.Border,
+    scrim = Color(0xFF000000),
+    surfaceBright = EclipseColors.SurfaceHigh,
+    surfaceDim = EclipseColors.Bg,
+    surfaceContainerLowest = EclipseColors.Bg,
+    surfaceContainerLow = EclipseColors.Surface,
+    surfaceContainer = EclipseColors.Surface,
+    surfaceContainerHigh = EclipseColors.SurfaceElevated,
+    surfaceContainerHighest = EclipseColors.SurfaceHigh,
+    primaryFixed = EclipseColors.GoldLight,
+    primaryFixedDim = EclipseColors.Gold,
+    onPrimaryFixed = EclipseColors.Bg,
+    onPrimaryFixedVariant = Color(0xFF5A4A20),
+    secondaryFixed = EclipseColors.GoldLight,
+    secondaryFixedDim = EclipseColors.Gold,
+    onSecondaryFixed = EclipseColors.Bg,
+    onSecondaryFixedVariant = Color(0xFF5A4A20),
+    tertiaryFixed = EclipseColors.GoldLight,
+    tertiaryFixedDim = EclipseColors.Gold,
+    onTertiaryFixed = EclipseColors.Bg,
+    onTertiaryFixedVariant = Color(0xFF5A4A20),
+)
+
+private val LightColor = lightScheme()
+private val DarkColor = darkScheme()
+
+// Semantic colors used by the list / toast code paths.
+val colorPing = EclipseColors.Success
+val colorPingRed = EclipseColors.Danger
+val colorConfigType = EclipseColors.Gold
+val colorFabActive = EclipseColors.Gold
+val colorFabInactiveLight = EclipseColors.TextMutedLight
+val colorFabInactiveDark = EclipseColors.TextMuted
+val dividerColorLight = EclipseColors.BorderLight
+val dividerColorDark = EclipseColors.Border
+
+val toastNormalBgLight = Color(0xE6111827)
+val toastNormalBgDark = Color(0xE6111827)
+val toastSuccessBg = Color(0xE61F8F55)
+val toastErrorBg = Color(0xE6B24A3A)
+val toastInfoBg = Color(0xE69E7B37)
+val toastIconCircleBg = Color(0x33FFFFFF)
+val toastTextColor = Color.White
 
 object ThemeManager {
     private val _themeMode = MutableStateFlow(
@@ -128,29 +220,13 @@ object ThemeManager {
     )
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
-    private val _dynamicColorEnabled = MutableStateFlow(
-        // По умолчанию выключено — иначе фирменные цвета ECLIPSE не видны на
-        // Android 12+, подменяются автоматической темой Material You из
-        // обоев рабочего стола. Пользователь может включить обратно вручную.
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, false)
-    )
-    val dynamicColorEnabled: StateFlow<Boolean> = _dynamicColorEnabled.asStateFlow()
-
     fun setThemeMode(mode: String) {
         MmkvManager.encodeSettings(AppConfig.PREF_UI_MODE_NIGHT, mode)
         _themeMode.value = mode
     }
 
-    fun setDynamicColorEnabled(enabled: Boolean) {
-        MmkvManager.encodeSettings(AppConfig.PREF_DYNAMIC_COLOR, enabled)
-        _dynamicColorEnabled.value = enabled
-    }
-
     // ECLIPSE: настраиваемый масштаб шрифта — не зависит от системных
-    // настроек телефона, отдельная настройка внутри приложения (по
-    // примеру аналогичной функции в других VPN-клиентах). Ключ хранится
-    // как строка (не через AppConfig.PREF_*, чтобы не трогать общий файл
-    // констант) — самодостаточно внутри этого файла.
+    // настроек телефона, отдельная настройка внутри приложения.
     private const val PREF_FONT_SCALE = "eclipse_font_scale"
     private val _fontScale = MutableStateFlow(
         MmkvManager.decodeSettingsString(PREF_FONT_SCALE, "1.0")?.toFloatOrNull() ?: 1.0f
@@ -165,8 +241,6 @@ object ThemeManager {
     fun refresh() {
         _themeMode.value =
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
-        _dynamicColorEnabled.value =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, false)
         _fontScale.value =
             MmkvManager.decodeSettingsString(PREF_FONT_SCALE, "1.0")?.toFloatOrNull() ?: 1.0f
     }
@@ -189,17 +263,9 @@ fun AppTheme(
     darkTheme: Boolean = resolveDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
     val fontScale by ThemeManager.fontScale.collectAsState()
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColor
-        else -> LightColor
-    }
+    // Brand palette is mandatory: Material You dynamic colors are intentionally not applied.
+    val colorScheme = if (darkTheme) DarkColor else LightColor
     val snackbarController = rememberAppSnackbarController()
 
     val view = LocalView.current
@@ -219,13 +285,15 @@ fun AppTheme(
         LocalAppSnackbar provides snackbarController,
         // ECLIPSE: настраиваемый масштаб шрифта — density (плотность
         // пикселей) не трогаем, переопределяем только fontScale.
-        LocalDensity provides Density(
+        LocalDensity provides androidx.compose.ui.unit.Density(
             density = LocalDensity.current.density,
             fontScale = fontScale,
         ),
     ) {
         MaterialTheme(
-            colorScheme = colorScheme
+            colorScheme = colorScheme,
+            typography = EclipseTypography,
+            shapes = EclipseShapes,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AppSnackbarBridge(controller = snackbarController)

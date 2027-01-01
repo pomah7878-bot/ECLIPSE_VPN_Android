@@ -1,10 +1,18 @@
 package com.v2ray.ang.ui.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -18,6 +26,8 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +40,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.R
+import com.v2ray.ang.ui.compose.EclipseColors
 import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.QRCodeDialog
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,12 +65,13 @@ fun MainScreen(
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
-    val connectionStartTimeMs = uiState.connectionStartTimeMs
-    val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
+    var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
+    val selectedTab = if (selectedTabIndex == 0) MainTab.Home else MainTab.Servers
+    BackHandler(enabled = selectedTab == MainTab.Servers) { selectedTabIndex = 0 }
 
     val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -155,6 +172,7 @@ fun MainScreen(
             )
         }
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         // ECLIPSE: чёрно-золотая айдентика бренда — вместо испробованного
         // и отклонённого фиолетового градиента (не подошёл под собственный
         // стиль "затмения": тёмный диск + золотое сияние). Только в тёмной
@@ -178,10 +196,17 @@ fun MainScreen(
                     if (eclipseBackgroundGradient != null) m.background(eclipseBackgroundGradient) else m
                 },
             containerColor = if (isDarkTheme) Color.Transparent else MaterialTheme.colorScheme.background,
-            contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
+            contentWindowInsets = if (selectedTab == MainTab.Home) {
+                WindowInsets(0)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
             topBar = {
+                if (selectedTab == MainTab.Servers) {
                 MainTopBar(
                     isLoading = isLoading,
+                    isRunning = isRunning,
+                    onToggleService = { onAction(MainAction.ToggleService) },
                     showSearch = showSearch,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { query: String ->
@@ -211,21 +236,23 @@ fun MainScreen(
                         }
                     }
                 )
-            },
-            bottomBar = {
-                MainBottomBar(
-                    displayText = displayText,
-                    isRunning = isRunning,
-                    isDarkTheme = isDarkTheme,
-                    connectionStartTimeMs = connectionStartTimeMs,
-                    onAction = onAction
-                )
+                }
             },
             floatingActionButton = {},
         ) { innerPadding ->
             val layoutDirection = LocalLayoutDirection.current
 
-            if (groups.isNotEmpty()) {
+            if (selectedTab == MainTab.Home) {
+                HomeDashboard(
+                    uiState = uiState,
+                    isDarkTheme = isDarkTheme,
+                    onAction = onAction,
+                    onOpenServers = { selectedTabIndex = 1 },
+                    onOpenRouting = { onNavigate(MainDestination.Routing) },
+                    onOpenProfile = { onNavigate(MainDestination.MyKeys) },
+                    onOpenSettings = { onNavigate(MainDestination.Settings) },
+                )
+            } else if (groups.isNotEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -292,12 +319,55 @@ fun MainScreen(
                                 start = 0.dp,
                                 top = 0.dp,
                                 end = 0.dp,
-                                bottom = 80.dp
+                                bottom = 120.dp
                             )
                         )
                     }
                 }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_dns_24dp),
+                            contentDescription = null,
+                            tint = if (isDarkTheme) EclipseColors.Gold.copy(alpha = 0.80f) else EclipseColors.GoldLightTheme,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(R.string.eclipse_servers_empty_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.eclipse_servers_empty_text),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
+        }
+            EclipseDock(
+                activeTab = selectedTab,
+                isDarkTheme = isDarkTheme,
+                onSelectHome = { selectedTabIndex = 0 },
+                onSelectServers = { selectedTabIndex = 1 },
+                onOpenLogs = { onNavigate(MainDestination.Logcat) },
+                onOpenMore = { scope.launch { drawerState.open() } },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            )
         }
     }
 }

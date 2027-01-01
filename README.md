@@ -1,8 +1,8 @@
 # ECLIPSE VPN для Android (legacy, на базе v2rayNG)
 
-**Предыдущий Android-клиент ECLIPSE VPN.** Это отдельное приложение с пакетом `com.eclipse.unlimited`, собранное на основе открытого проекта [v2rayNG](https://github.com/2dust/v2rayNG). Текущая версия этой ветки — **2.8.1** (`versionCode 756`), Android 8.0+.
+**Предыдущий Android-клиент ECLIPSE VPN.** Это отдельное приложение с пакетом `com.eclipse.unlimited`, собранное на основе открытого проекта [v2rayNG](https://github.com/2dust/v2rayNG). Текущая версия этой ветки — **2.9.0** (`versionCode 757`), Android 8.0+.
 
-[![Версия](https://img.shields.io/badge/version-2.8.1-D8B45A)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/version-2.9.0-D8B45A)](CHANGELOG.md)
 [![Пакет](https://img.shields.io/badge/package-com.eclipse.unlimited-05070D)](V2rayNG/app/build.gradle.kts)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84)](https://developer.android.com/about/versions/oreo)
 
@@ -13,6 +13,7 @@
 ## Что это за сборка
 
 - Исходный код в каталоге `V2rayNG` — legacy-форк v2rayNG с интеграцией ECLIPSE (аккаунт/оплата/подписка, тёмно-золотая тема, обновления из этого репозитория).
+- **Единый стиль ECLIPSE с Windows-клиентом (эталон 0.9.34).** Главный экран — ECLIPSE-дашборд: шапка с логотипом-медальоном, космический фон, крупный золотой диск подключения, стеклянные плитки статуса, сервера и маршрутизации, три плитки статистики и плавающий нижний док. Список серверов и подписок остаётся на вкладке «Серверы», логи — в доке, остальные функции v2rayNG — в меню «Ещё» и настройках. Настройки, логи, диалоги и QR-экран используют те же токены; светлая тема сохранена.
 - Пакет: `com.eclipse.unlimited`. F-Droid-вариант имеет суффикс `.fdroid` и является ещё одним отдельным приложением.
 - Автоматический выбор рабочего сервера, переход к следующему при отказе, реальная проверка HTTPS через активное ядро перед статусом «Подключено» и периодический health-check с переключением сервера.
 - VLESS/VMESS/Trojan/Shadowsocks, TLS и REALITY, маршрутизация, TUN через `VpnService`, локальный прокси, подписки.
@@ -47,8 +48,8 @@
 
 ## О репозитории
 
-Название репозитория историческое. Каталог `V2rayNG` и связанные файлы — исходники legacy-клиента 2.8.x, а не нативного приложения 2.x с пакетом `com.eclipseunlimited.app`. Актуальный нативный клиент и его исходники находятся в [ECLIPSE_Unlimited_App](https://github.com/pomah7878-bot/ECLIPSE_Unlimited_App).
+Название репозитория историческое. Каталог `V2rayNG` и связанные файлы — исходники legacy-клиента 2.9.x, а не нативного приложения 2.x с пакетом `com.eclipseunlimited.app`. Актуальный нативный клиент и его исходники находятся в [ECLIPSE_Unlimited_App](https://github.com/pomah7878-bot/ECLIPSE_Unlimited_App).
 
 ## Поддержка
 
-Telegram-бот сервиса: [@vless_keysvpn_bot](https://t.me/vless_keysvpn_bot). Новости: [@eclipse_unlimited_news](https://t.me/eclipse_unlimited_news). При проблеме укажите версию legacy-сборки (2.8.x), модель устройства, версию Android и тип сети; не прикладывайте ссылки подписки, UUID и токены.
+Telegram-бот сервиса: [@vless_keysvpn_bot](https://t.me/vless_keysvpn_bot). Новости: [@eclipse_unlimited_news](https://t.me/eclipse_unlimited_news). При проблеме укажите версию legacy-сборки (2.9.x), модель устройства, версию Android и тип сети; не прикладывайте ссылки подписки, UUID и токены.

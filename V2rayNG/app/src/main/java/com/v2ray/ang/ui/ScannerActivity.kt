@@ -67,6 +67,7 @@ import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.ui.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
+import com.v2ray.ang.ui.compose.EclipseColors
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.QRCodeDecoder
 import java.nio.ByteBuffer
@@ -243,7 +244,7 @@ private fun ScannerIdlePlaceholder(onStartClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) { detectTapGestures { onStartClick() } },
         contentAlignment = Alignment.Center
     ) {
@@ -275,7 +276,7 @@ fun ScannerOverlay() {
     val scanBoxSize = 250.dp
     val cornerLength = 24.dp
     val cornerWidth = 3.dp
-    val cornerColor = Color(0xFF4CAF50)
+    val cornerColor = EclipseColors.Success
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {

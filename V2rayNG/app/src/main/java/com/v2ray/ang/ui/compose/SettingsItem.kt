@@ -1,6 +1,12 @@
 package com.v2ray.ang.ui.compose
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,12 +93,21 @@ private fun SettingsItemRow(
     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val descriptionColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val isDark = LocalDarkTheme.current
+    val cardShape = RoundedCornerShape(20.dp)
+    val cardTop = if (isDark) Color(0xE6161E2D) else Color(0xF7FFFFFF)
+    val cardBottom = if (isDark) Color(0xE60B111C) else Color(0xF2F7F9FC)
+    val cardBorder = if (isDark) EclipseColors.Border else EclipseColors.BorderLight
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(Brush.verticalGradient(listOf(cardTop, cardBottom)))
+            .border(1.dp, cardBorder, cardShape)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .padding(16.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -100,7 +115,7 @@ private fun SettingsItemRow(
                 painter = icon,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = titleColor
+                tint = if (enabled) MaterialTheme.colorScheme.primary else titleColor
             )
             Spacer(modifier = Modifier.width(16.dp))
         }

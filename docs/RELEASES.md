@@ -14,11 +14,11 @@
 
 ## Именование
 
-**Тег:** `2.8.1`
+**Тег:** `2.9.0`
 
-**Название:** `ECLIPSE VPN (legacy) 2.8.1 для Android`
+**Название:** `ECLIPSE VPN (legacy) 2.9.0 для Android`
 
-**APK:** `EclipseVPN_2.8.1_universal.apk`
+**APK:** `EclipseVPN_2.9.0_universal.apk`
 
 Для следующей версии заменить номер во всех трёх местах. Universal APK должен содержать поддерживаемые ABI `arm64-v8a` и `armeabi-v7a`.
 

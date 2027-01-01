@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +48,9 @@ import com.v2ray.ang.R
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
+import com.v2ray.ang.ui.compose.EclipseColors
 import com.v2ray.ang.ui.compose.ItemDivider
+import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.compose.verticalScrollbar
 import com.v2ray.ang.util.LogUtil
@@ -194,6 +201,8 @@ fun LogcatScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { viewModel.loadLogcat() },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.navigationBarsPadding()
             ) {
                 Icon(
@@ -236,16 +245,37 @@ private fun LogcatItem(log: String, onLongClick: () -> Unit) {
         tagPart to contentPart
     }
 
+    val isDark = LocalDarkTheme.current
+    val cardShape = RoundedCornerShape(18.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(
+                if (isDark) EclipseColors.Surface.copy(alpha = 0.86f)
+                else Color(0xFFFFFFFF).copy(alpha = 0.95f)
+            )
+            .border(
+                1.dp,
+                if (isDark) EclipseColors.Border else EclipseColors.BorderLight,
+                cardShape
+            )
             .combinedClickable(onClick = {}, onLongClick = onLongClick)
-            .padding(8.dp)
+            .padding(12.dp)
     ) {
-        Text(text = tag, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = tag,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isDark) EclipseColors.Gold else EclipseColors.GoldLightTheme
+        )
         if (content.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = content, style = MaterialTheme.typography.bodySmall)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = content,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isDark) EclipseColors.TextSecondary else EclipseColors.TextSecondaryLight
+            )
         }
     }
 }

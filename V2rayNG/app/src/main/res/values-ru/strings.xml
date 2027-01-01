@@ -566,4 +566,44 @@
     <string name="connection_test_empty_message">подробности отсутствуют</string>
     <string name="value_unknown">неизвестно</string>
 
+    <!-- ECLIPSE dashboard -->
+    <string name="eclipse_tab_home">Главная</string>
+    <string name="eclipse_tab_servers">Серверы</string>
+    <string name="eclipse_tab_logs">Логи</string>
+    <string name="eclipse_tab_more">Ещё</string>
+    <string name="eclipse_profile_cd">Профиль</string>
+    <string name="eclipse_connect">ПОДКЛЮЧИТЬ</string>
+    <string name="eclipse_connecting">ПОДКЛЮЧЕНИЕ</string>
+    <string name="eclipse_connected">ПОДКЛЮЧЕНО</string>
+    <string name="eclipse_vpn_off">VPN отключён</string>
+    <string name="eclipse_vpn_on">VPN подключён</string>
+    <string name="eclipse_vpn_checking">Проверка подключения</string>
+    <string name="eclipse_vpn_connecting">Подключение</string>
+    <string name="eclipse_status_off_hint">Нажмите кнопку для подключения</string>
+    <string name="eclipse_status_on_hint">Нажмите, чтобы проверить соединение</string>
+    <string name="eclipse_status_connecting_hint">Проверяем серверы и туннель</string>
+    <string name="eclipse_status_checking_hint">Реальная HTTPS-проверка через активное ядро</string>
+    <string name="eclipse_tile_server_auto">Автоподбор сервера</string>
+    <string name="eclipse_tile_server_auto_hint">Быстрое подключение к рабочему серверу</string>
+    <string name="eclipse_tile_server_manual_hint">Выбран вручную</string>
+    <string name="eclipse_tile_server_fast_hint">Сначала самый быстрый рабочий сервер</string>
+    <string name="eclipse_tile_routing">Маршрутизация</string>
+    <string name="eclipse_tile_routing_hint">Правила и домены</string>
+    <string name="eclipse_stat_download">Приём</string>
+    <string name="eclipse_stat_upload">Отдача</string>
+    <string name="eclipse_stat_ping">Ping</string>
+    <string name="eclipse_ping_unit">мс</string>
+    <string name="eclipse_error_health">Проверка не прошла</string>
+    <string name="eclipse_dashboard_continue">Далее</string>
+    <string name="eclipse_dashboard_skip">Пропустить</string>
+    <string name="eclipse_dashboard_got_it">Понятно</string>
+    <string name="eclipse_onboarding_servers_title">Серверы</string>
+    <string name="eclipse_onboarding_servers_text">Вкладка «Серверы» сохраняет полный список v2rayNG, подписки и импорт. Откройте её в нижнем доке или нажмите плитку сервера на главной.</string>
+    <string name="eclipse_onboarding_power_title">Подключение</string>
+    <string name="eclipse_onboarding_power_text">Крупный золотой диск подключает и отключает VPN. Статус «Подключено» появляется только после реальной проверки туннеля.</string>
+    <string name="eclipse_onboarding_menu_title">Меню и ключи</string>
+    <string name="eclipse_onboarding_menu_text">Вкладка «Ещё» в доке открывает ключи, покупку, маршрутизацию, резервные копии и настройки. Шестерёнка в шапке сразу открывает настройки.</string>
+    <string name="eclipse_servers_empty_title">Серверов пока нет</string>
+    <string name="eclipse_servers_empty_text">Добавьте профиль или импортируйте подписку кнопкой +. Здесь появится полный список серверов v2rayNG.</string>
+
 </resources>

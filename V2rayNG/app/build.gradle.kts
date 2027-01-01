@@ -37,8 +37,8 @@ android {
         applicationId = "com.eclipse.unlimited"
         minSdk = 24
         targetSdk = 37
-        versionCode = 756
-        versionName = "2.8.1"
+        versionCode = 757
+        versionName = "2.9.0"
 
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
         buildConfigField("String", "APP_CLIENT_SECRET", "\"$appClientSecret\"")
